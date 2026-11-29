@@ -1,28 +1,205 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administration | SAFI FIBRE OPTIQUE</title><style>
-:root{--black:#101012;--red:#d71920;--green:#27965b;--muted:#68686f}*{box-sizing:border-box}body{margin:0;background:#f4f4f5;font-family:Arial,sans-serif;color:#171719}.top{background:var(--black);color:#fff;padding:18px 24px;font-weight:bold}.wrap{max-width:1050px;margin:35px auto;padding:0 18px}.panel{background:white;border:1px solid #e1e1e4;padding:24px;margin-bottom:20px;border-radius:6px}.hidden{display:none!important}h1{font-size:25px}label{display:block;font-size:13px;font-weight:bold;margin:12px 0 6px}input,textarea,select{width:100%;padding:11px;border:1px solid #ccc;border-radius:4px;font:inherit}textarea{min-height:75px}button{padding:11px 16px;border:0;border-radius:4px;background:var(--red);color:#fff;font-weight:bold;cursor:pointer;margin:12px 8px 0 0}.secondary{background:#333}.danger{background:#8d171b}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.item{border-top:1px solid #eee;padding:14px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}.muted{color:var(--muted);font-size:13px}.msg{margin-top:12px;font-size:13px;color:var(--green)}@media(max-width:600px){.row{grid-template-columns:1fr}.item{display:block}}
-</style></head><body><div class="top">SAFI FIBRE OPTIQUE — ADMINISTRATION</div><main class="wrap">
-<section id="login" class="panel"><h1>Connexion administrateur</h1><p class="muted">Connectez-vous avec le compte administrateur autorisé.</p><label>Adresse e-mail</label><input id="email" type="email" value="8amidh@gmail.com" autocomplete="username"><label>Mot de passe</label><input id="password" type="password" autocomplete="current-password"><button id="loginBtn">Se connecter</button><div id="loginMsg" class="msg"></div></section>
-<section id="app" class="hidden"><div class="panel"><h1>Gestion du catalogue</h1><p class="muted" id="who"></p><button id="logout" class="secondary">Se déconnecter</button></div>
-<div class="panel"><h2>Ajouter une catégorie</h2><label>Nom de la catégorie</label><input id="catName" placeholder="Ex. SOUDAGE"><button id="addCat">Ajouter la catégorie</button><div id="catMsg" class="msg"></div></div>
-<div class="panel"><h2 id="formTitle">Ajouter un produit</h2><input id="productId" type="hidden"><div class="row"><div><label>Nom du produit *</label><input id="name" required></div><div><label>Référence</label><input id="reference"></div></div><label>Catégorie</label><select id="catSelect"><option value="">Sans catégorie</option></select><label>Description</label><textarea id="description"></textarea><div class="row"><div><label>Prix (DH)</label><input id="price" type="number" min="0" step="0.01" value="0"></div><div><label>Stock</label><input id="stock" type="number" min="0" step="1" value="0"></div></div><label>Photo du produit</label><input id="photo" type="file" accept="image/*"><label><input id="available" type="checkbox" checked style="width:auto"> Produit disponible</label><button id="save">Enregistrer le produit</button><button id="cancel" class="secondary hidden">Annuler la modification</button><div id="productMsg" class="msg"></div></div>
-<div class="panel"><h2>Produits enregistrés</h2><div id="list" class="muted">Chargement…</div></div></section></main>
-<script type="module">
-import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';import{SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY}from'./config.js';
-const sb=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);const $=id=>document.getElementById(id);let categories=[];let products=[];
-function message(id,text,error=false){$(id).textContent=text;$(id).style.color=error?'#b4232a':'#27965b'}
-function toggle(){ $('login').classList.toggle('hidden',!!currentUser);$('app').classList.toggle('hidden',!currentUser);if(currentUser){$('who').textContent=`Connecté : ${currentUser.email}`;refresh()}}
-let currentUser=null;
-async function checkSession(){const{data}=await sb.auth.getSession();currentUser=data.session?.user||null;toggle()}
-sb.auth.onAuthStateChange((_e,session)=>{currentUser=session?.user||null;toggle()});
-$('loginBtn').onclick=async()=>{const{data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){message('loginMsg',error.message,true);return}currentUser=data.user;toggle()};$('logout').onclick=async()=>{await sb.auth.signOut();currentUser=null;toggle()};
-async function refresh(){const[c,p]=await Promise.all([sb.from('categories').select('*').order('name'),sb.from('products').select('*,categories(name)').order('created_at',{ascending:false})]);if(c.error||p.error){message('productMsg',(c.error||p.error).message,true);return}categories=c.data||[];products=p.data||[];fillCategories();renderList()}
-function fillCategories(){const s=$('catSelect');s.innerHTML='<option value="">Sans catégorie</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name;s.append(o)})}
-$('addCat').onclick=async()=>{const name=$('catName').value.trim();if(!name)return message('catMsg','Saisis un nom de catégorie.',true);const slug=name.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const{error}=await sb.from('categories').insert({name,slug});if(error)message('catMsg',error.message,true);else{$('catName').value='';message('catMsg','Catégorie ajoutée.');refresh()}};
-function resetForm(){$('productId').value='';['name','reference','description'].forEach(id=>$(id).value='');$('price').value='0';$('stock').value='0';$('catSelect').value='';$('photo').value='';$('available').checked=true;$('formTitle').textContent='Ajouter un produit';$('save').textContent='Enregistrer le produit';$('cancel').classList.add('hidden')}
-$('cancel').onclick=resetForm;
-$('save').onclick=async()=>{const name=$('name').value.trim();if(!name)return message('productMsg','Le nom du produit est obligatoire.',true);let image_url=null;const file=$('photo').files[0];if(file){if(!file.type.startsWith('image/'))return message('productMsg','Choisis un fichier image.',true);if(file.size>5*1024*1024)return message('productMsg','La photo doit faire moins de 5 Mo.',true);const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`${crypto.randomUUID()}.${ext}`;const up=await sb.storage.from('product-images').upload(path,file,{upsert:false,contentType:file.type});if(up.error)return message('productMsg',up.error.message,true);image_url=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl}
-const payload={name,reference:$('reference').value.trim()||null,description:$('description').value.trim()||null,category_id:$('catSelect').value||null,price:Number($('price').value)||0,stock:Math.max(0,Number($('stock').value)||0),available:$('available').checked};if(image_url)payload.image_url=image_url;const id=$('productId').value;const result=id?await sb.from('products').update(payload).eq('id',id):await sb.from('products').insert(payload);if(result.error){message('productMsg',result.error.message,true);return}message('productMsg','Produit enregistré.');resetForm();refresh()};
-function renderList(){const root=$('list');root.innerHTML='';if(!products.length){root.textContent='Aucun produit enregistré pour le moment.';return}products.forEach(p=>{const row=document.createElement('div');row.className='item';const left=document.createElement('div');const strong=document.createElement('strong');strong.textContent=p.name;const sub=document.createElement('div');sub.className='muted';sub.textContent=`${p.categories?.name||'Sans catégorie'} · ${p.price} DH · Stock : ${p.stock}`;left.append(strong,sub);const actions=document.createElement('div');const edit=document.createElement('button');edit.className='secondary';edit.textContent='Modifier';edit.onclick=()=>editProduct(p);const del=document.createElement('button');del.className='danger';del.textContent='Supprimer';del.onclick=async()=>{if(!confirm(`Supprimer « ${p.name} » ?`))return;const{error}=await sb.from('products').delete().eq('id',p.id);if(error)message('productMsg',error.message,true);else refresh()};actions.append(edit,del);row.append(left,actions);root.append(row)})}
-function editProduct(p){$('productId').value=p.id;$('name').value=p.name||'';$('reference').value=p.reference||'';$('description').value=p.description||'';$('catSelect').value=p.category_id||'';$('price').value=p.price||0;$('stock').value=p.stock||0;$('available').checked=!!p.available;$('photo').value='';$('formTitle').textContent='Modifier le produit';$('save').textContent='Enregistrer les modifications';$('cancel').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
-checkSession();
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAFI FIBRE OPTIQUE — Administration</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#172033;background:#f4f6fa}*{box-sizing:border-box}
+body{margin:0}.top{background:#10243a;color:white;padding:22px max(20px,calc((100% - 1100px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}
+main{max-width:1100px;margin:28px auto;padding:0 18px}.panel{background:white;border:1px solid #e2e7ef;border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:0 3px 12px #1720330a}
+h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 14px}.muted{color:#69758a;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.stat{font-size:30px;font-weight:750;margin-top:5px}
+input,select,button{font:inherit;border-radius:9px;padding:11px;border:1px solid #ccd4e0;width:100%;background:white}
+button{background:#1266d6;color:white;border:0;font-weight:650;cursor:pointer}button.secondary{background:#e9eef6;color:#1a2a40}button.danger{background:#b42318}
+form{display:grid;gap:10px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e8edf3}th{color:#647086}
+.actions{display:flex;gap:7px}.actions button{width:auto;padding:8px 10px}.hidden{display:none!important}
+#notice{padding:12px;border-radius:9px;margin-bottom:14px;background:#eaf2ff;color:#17427b}
+@media(max-width:600px){.top{align-items:flex-start;flex-direction:column}table{display:block;overflow-x:auto}}
+</style></head>
+<body>
+<header class="top"><h1>SAFI FIBRE OPTIQUE · Administration</h1><button id="logout" class="secondary hidden" style="width:auto">Déconnexion</button></header>
+<main>
+<div id="notice">Connecte-toi avec ton compte administrateur Supabase pour gérer le catalogue.</div>
+<section id="login" class="panel" style="max-width:460px;margin:40px auto">
+<h2>Connexion administrateur</h2>
+<form id="loginForm"><input id="email" type="email" placeholder="Adresse e-mail" required><input id="password" type="password" placeholder="Mot de passe" required><button>Se connecter</button></form>
+</section>
+<div id="app" class="hidden">
+<section class="grid">
+<div class="panel"><div class="muted">Produits affichés</div><div id="productCount" class="stat">—</div></div>
+<div class="panel"><div class="muted">Catégories</div><div id="categoryCount" class="stat">—</div></div>
+</section>
+<section class="panel"><h2>Ajouter un produit</h2>
+<form id="productForm">
+<div class="row"><input id="pname" placeholder="Nom du produit" required><input id="pref" placeholder="Référence" required><select id="pcat" required><option value="">Choisir une catégorie</option></select></div>
+<div class="row"><input id="pprice" type="number" min="0" step="0.01" placeholder="Prix" required><input id="pstock" type="number" min="0" step="1" placeholder="Stock" required><input id="pimage" type="file" accept="image/png,image/jpeg,image/webp"></div>
+<input id="pdesc" placeholder="Description"><button>Ajouter le produit</button></form></section>
+<section class="panel">
+<h2>Sauvegarde Excel</h2>
+<p class="muted">Exporter les produits et les catégories dans un fichier Excel, ou importer un fichier précédemment exporté. L'import ajoute ou met à jour les données ; il ne supprime aucun produit ni aucune catégorie.</p>
+<div class="row">
+<button type="button" id="exportExcel">Exporter vers Excel</button>
+<div><input type="file" id="importExcel" accept=".xlsx,.xls"></div>
+<button type="button" class="secondary" id="importButton">Importer le fichier Excel</button>
+</div>
+<p class="muted">Avant un import, une sauvegarde Excel sera téléchargée automatiquement.</p>
+</section>
+<section class="panel hidden" id="editPanel">
+<h2>Modifier le produit</h2>
+<form id="editForm">
+<input type="hidden" id="editId">
+<div class="row"><input id="editName" placeholder="Nom du produit" required><input id="editRef" placeholder="Référence" required><select id="editCat" required></select></div>
+<div class="row"><input id="editPrice" type="number" min="0" step="0.01" placeholder="Prix" required><input id="editStock" type="number" min="0" step="1" placeholder="Stock" required><select id="editAvailable"><option value="true">Disponible : Oui</option><option value="false">Disponible : Non</option></select></div>
+<input id="editDesc" placeholder="Description">
+<div class="actions"><button type="submit">Enregistrer les modifications</button><button type="button" class="secondary" id="cancelEdit">Annuler</button></div>
+</form>
+</section>
+<section class="panel"><h2>Coordonnées de réception</h2>
+<p class="muted">Les commandes sont envoyées par e-mail. Tu peux modifier l’adresse de réception et le numéro de contact ici.</p>
+<form id="settingsForm"><div class="row"><input id="orderEmail" type="email" placeholder="E-mail de réception des commandes" required><input id="contactPhone" type="tel" placeholder="Numéro de téléphone / WhatsApp"></div><button type="submit">Enregistrer les coordonnées</button></form>
+<p class="muted" id="settingsNotice" role="status"></p></section>
+<section class="panel"><h2>Commandes reçues</h2><p class="muted">Historique des commandes envoyées depuis la boutique.</p><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>N° commande</th><th>Client</th><th>Téléphone</th><th>E-mail client</th><th>Adresse de livraison</th><th>Total</th><th>Articles</th></tr></thead><tbody id="orders"><tr><td colspan="8">Chargement…</td></tr></tbody></table></div></section>
+<section class="panel"><h2>Produits</h2><div style="overflow-x:auto"><table><thead><tr><th>Produit</th><th>Référence</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Disponible</th><th>Actions</th></tr></thead><tbody id="products"></tbody></table></div></section>
+<section class="panel"><h2>Ajouter une catégorie</h2><form id="categoryForm" class="row"><input id="cname" placeholder="Nom de la catégorie" required><input id="cslug" placeholder="slug-exemple" required><button>Ajouter</button></form></section>
+<section class="panel"><h2>Catégories</h2><ul id="categories"></ul></section>
+</div></main>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const SUPABASE_URL = "https://gataibufghvtvtdidicae.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4ZzSdbCcOveGCKT0jVomxw_UkgbF9HN";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const $ = id => document.getElementById(id);
+let currentProducts = [], currentCategories = [];
+function message(t, bad=false){$("notice").textContent=t;$("notice").style.background=bad?"#fff0ef":"#eaf2ff";$("notice").style.color=bad?"#9b1c13":"#17427b"}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function refresh(){
+ const [{data:cats,error:ce},{data:prods,error:pe}] = await Promise.all([
+  db.from("categories").select("id,name,slug").order("name"),
+  db.from("products").select("id,name,reference,description,price,available,stock,image_url,category_id,categories(name)").order("name")
+ ]);
+ if(ce||pe) throw ce||pe;
+ currentCategories=cats||[]; currentProducts=prods||[];
+ $("categoryCount").textContent=currentCategories.length;$("productCount").textContent=currentProducts.length;
+ const catOptions='<option value="">Choisir une catégorie</option>'+currentCategories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+ $("pcat").innerHTML=catOptions;
+ $("editCat").innerHTML=catOptions;
+ $("categories").innerHTML=currentCategories.map(c=>`<li style="padding:8px 0;border-bottom:1px solid #e8edf3">${esc(c.name)} <span class="muted">(${esc(c.slug)})</span> <button class="secondary" style="width:auto;padding:6px 9px;margin-left:8px" type="button" onclick="editCategory('${c.id}')">Modifier</button></li>`).join("");
+ $("products").innerHTML=currentProducts.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.reference||"")}</td><td>${esc(p.categories?.name||"—")}</td><td>${Number(p.price).toFixed(2)}</td><td>${p.stock}</td><td>${p.available?"Oui":"Non"}</td><td><div class="actions"><button class="secondary" onclick="editProduct('${p.id}')">Modifier</button><button class="danger" onclick="deleteProduct('${p.id}')">Supprimer</button></div></td></tr>`).join("");
+}
+async function loadSettings(){
+ const {data,error}=await db.from("site_settings").select("key,value").in("key",["order_email","contact_phone"]);
+ if(error){$("settingsNotice").textContent="Impossible de charger les coordonnées : "+error.message;return;}
+ const map=Object.fromEntries((data||[]).map(x=>[x.key,x.value]));
+ $("orderEmail").value=map.order_email||"8amidh@gmail.com";$("contactPhone").value=map.contact_phone||"33668742995";
+}
+async function loadOrders(){
+ const {data,error}=await db.from("orders").select("id,order_number,customer_name,customer_phone,customer_email,customer_address,total,items,created_at").order("created_at",{ascending:false}).limit(100);
+ if(error){$("orders").innerHTML=`<tr><td colspan="8">Impossible de charger les commandes : ${esc(error.message)}</td></tr>`;return;}
+ if(!data?.length){$("orders").innerHTML='<tr><td colspan="8">Aucune commande pour le moment.</td></tr>';return;}
+ $("orders").innerHTML=data.map(o=>{const date=new Date(o.created_at).toLocaleString("fr-FR");const items=Array.isArray(o.items)?o.items.map(i=>`${esc(i.name)} × ${Number(i.quantity)||0}`).join("<br>"):"—";return `<tr><td>${esc(date)}</td><td>${esc(o.order_number||o.id)}</td><td>${esc(o.customer_name)}</td><td>${esc(o.customer_phone)}</td><td>${esc(o.customer_email||"—")}</td><td>${esc(o.customer_address||"—")}</td><td>${Number(o.total||0).toFixed(2)} €</td><td>${items}</td></tr>`}).join("");
+}
+$("settingsForm").addEventListener("submit",async e=>{e.preventDefault();const rows=[{key:"order_email",value:$("orderEmail").value.trim()},{key:"contact_phone",value:$("contactPhone").value.trim()}];const {error}=await db.from("site_settings").upsert(rows,{onConflict:"key"});if(error){$("settingsNotice").textContent="Erreur : "+error.message;return;}$("settingsNotice").textContent="Coordonnées enregistrées.";});
+
+window.editProduct=id=>{
+ const p=currentProducts.find(x=>String(x.id)===String(id));if(!p)return;
+ $("editId").value=p.id;$("editName").value=p.name||"";$("editRef").value=p.reference||"";
+ $("editCat").value=p.category_id||"";$("editPrice").value=p.price??0;$("editStock").value=p.stock??0;
+ $("editAvailable").value=String(!!p.available);$("editDesc").value=p.description||"";
+ $("editPanel").classList.remove("hidden");$("editPanel").scrollIntoView({behavior:"smooth",block:"start"});
+};
+window.editCategory=async id=>{
+ const c=currentCategories.find(x=>String(x.id)===String(id));if(!c)return;
+ const name=prompt("Nouveau nom de catégorie :",c.name);if(name===null)return;
+ const slug=prompt("Nouvel identifiant (slug) :",c.slug);if(slug===null)return;
+ if(!name.trim()||!slug.trim()){message("Le nom et l'identifiant de la catégorie sont obligatoires.",true);return}
+ const {error}=await db.from("categories").update({name:name.trim(),slug:slug.trim()}).eq("id",id);
+ if(error)message(error.message,true);else{message("Catégorie mise à jour.");await refresh()}
+};
+$("editForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const id=$("editId").value;
+ const updates={name:$("editName").value.trim(),reference:$("editRef").value.trim(),category_id:$("editCat").value,
+  price:Number($("editPrice").value),stock:Number($("editStock").value),available:$("editAvailable").value==="true",description:$("editDesc").value.trim()};
+ if(!updates.name||!updates.reference||!updates.category_id){message("Le nom, la référence et la catégorie sont obligatoires.",true);return}
+ const {error}=await db.from("products").update(updates).eq("id",id);
+ if(error)message(error.message,true);else{$("editPanel").classList.add("hidden");message("Produit mis à jour.");await refresh()}
+});
+$("cancelEdit").onclick=()=>$("editPanel").classList.add("hidden");
+window.deleteProduct=async id=>{if(!confirm("Supprimer définitivement ce produit ?"))return;const {error}=await db.from("products").delete().eq("id",id);if(error)message(error.message,true);else{message("Produit supprimé.");await refresh()}};
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){message(error.message,true);return}await showApp()});
+async function showApp(){const {data:{user}}=await db.auth.getUser();if(!user){$("login").classList.remove("hidden");$("app").classList.add("hidden");$("logout").classList.add("hidden");return}
+ const {data:isAdmin,error}=await db.rpc("is_admin");if(error||!isAdmin){await db.auth.signOut();message("Ce compte n'a pas le rôle administrateur.",true);return}
+ $("login").classList.add("hidden");$("app").classList.remove("hidden");$("logout").classList.remove("hidden");
+ try{await refresh();await loadSettings();await loadOrders();message("Connexion administrateur réussie.")}catch(e){message("Erreur de chargement : "+e.message,true)}
+}
+$("logout").onclick=async()=>{await db.auth.signOut();showApp()};
+$("productForm").addEventListener("submit",async e=>{e.preventDefault();let image_url=null;const f=$("pimage").files[0];if(f){const safe=f.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=`${Date.now()}-${safe}`;const up=await db.storage.from("product-images").upload(path,f,{upsert:false});if(up.error){message(up.error.message,true);return}image_url=db.storage.from("product-images").getPublicUrl(path).data.publicUrl}
+ const {error}=await db.from("products").insert({name:$("pname").value.trim(),reference:$("pref").value.trim(),category_id:$("pcat").value,price:Number($("pprice").value),stock:Number($("pstock").value),description:$("pdesc").value,available:true,image_url});
+ if(error){message(error.message,true);return}$("productForm").reset();message("Produit ajouté.");await refresh()});
+$("categoryForm").addEventListener("submit",async e=>{e.preventDefault();const {error}=await db.from("categories").insert({name:$("cname").value.trim(),slug:$("cslug").value.trim()});if(error){message(error.message,true);return}$("categoryForm").reset();message("Catégorie ajoutée.");await refresh()});
+function downloadBackup(){
+ const wb=XLSX.utils.book_new();
+ const products=currentProducts.map(p=>({id:p.id,nom:p.name,reference:p.reference||"",categorie_id:p.category_id||"",description:p.description||"",prix:Number(p.price||0),disponible:!!p.available,stock:Number(p.stock||0),image_url:p.image_url||""}));
+ const categories=currentCategories.map(c=>({id:c.id,nom:c.name,slug:c.slug}));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(products),"Produits");
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(categories),"Categories");
+ XLSX.writeFile(wb,"safi-fibre-optique-sauvegarde.xlsx");
+}
+$("exportExcel").onclick=()=>{
+ if(typeof XLSX==="undefined"){message("Le module Excel n'a pas pu être chargé. Vérifie ta connexion Internet.",true);return}
+ downloadBackup();message("Sauvegarde Excel téléchargée.");
+};
+$("importButton").onclick=async()=>{
+ const file=$("importExcel").files[0];
+ if(!file){message("Choisis d'abord un fichier Excel (.xlsx).",true);return}
+ if(typeof XLSX==="undefined"){message("Le module Excel n'a pas pu être chargé. Vérifie ta connexion Internet.",true);return}
+ if(!confirm("Avant l'import, une sauvegarde Excel actuelle va être téléchargée. Continuer ?"))return;
+ try{
+  downloadBackup();
+  const data=await file.arrayBuffer();const wb=XLSX.read(data,{type:"array"});
+  const productSheet=wb.Sheets["Produits"],categorySheet=wb.Sheets["Categories"];
+  if(!productSheet&&!categorySheet)throw new Error("Fichier non reconnu : ajoute les feuilles Produits et/ou Categories d'une sauvegarde SAFI.");
+  let importedCats=categorySheet?XLSX.utils.sheet_to_json(categorySheet,{defval:""}):[];
+  const catMap=new Map(currentCategories.map(c=>[String(c.id),c]));
+  const slugMap=new Map(currentCategories.map(c=>[String(c.slug).toLowerCase(),c]));
+  for(const row of importedCats){
+   const name=String(row.nom??row.name??"").trim(),slug=String(row.slug??"").trim(),id=String(row.id??"").trim();
+   if(!name||!slug)throw new Error("Une catégorie importée n'a pas de nom ou de slug.");
+   let existing=(id&&catMap.get(id))||slugMap.get(slug.toLowerCase());
+   let result;
+   if(existing)result=await db.from("categories").update({name,slug}).eq("id",existing.id).select("id,name,slug").single();
+   else result=await db.from("categories").insert({name,slug}).select("id,name,slug").single();
+   if(result.error)throw result.error;
+   catMap.set(String(result.data.id),result.data);slugMap.set(slug.toLowerCase(),result.data);
+  }
+  if(productSheet){
+   const rows=XLSX.utils.sheet_to_json(productSheet,{defval:""});
+   for(const row of rows){
+    const name=String(row.nom??row.name??"").trim(),reference=String(row.reference??"").trim();
+    if(!name||!reference)throw new Error("Chaque produit importé doit avoir un nom et une référence.");
+    let categoryId=String(row.categorie_id??row.category_id??"").trim();
+    if(categoryId&&!catMap.has(categoryId)){
+     const cat=slugMap.get(categoryId.toLowerCase())||currentCategories.find(c=>c.name.toLowerCase()===categoryId.toLowerCase());
+     if(cat)categoryId=String(cat.id);
+    }
+    if(!categoryId||!catMap.has(categoryId))throw new Error(`Catégorie introuvable pour le produit "${name}". Importe d'abord la feuille Categories ou corrige categorie_id.`);
+    const record={name,reference,category_id:categoryId,description:String(row.description??""),price:Number(row.prix??row.price??0),
+     stock:Number(row.stock??0),available:(String(row.disponible??row.available??"true").toLowerCase()!=="false" && String(row.disponible??row.available??"true")!=="0"),
+     image_url:String(row.image_url??"")||null};
+    if(!Number.isFinite(record.price)||record.price<0||!Number.isFinite(record.stock)||record.stock<0)throw new Error(`Prix ou stock invalide pour "${name}".`);
+    const id=String(row.id??"").trim();
+    let existing=null;
+    if(id){const found=await db.from("products").select("id").eq("id",id).maybeSingle();if(found.error)throw found.error;if(found.data)existing=found.data}
+    if(!existing){const found=await db.from("products").select("id").eq("reference",reference).maybeSingle();if(found.error)throw found.error;if(found.data)existing=found.data}
+    const result=existing?await db.from("products").update(record).eq("id",existing.id):await db.from("products").insert(record);
+    if(result.error)throw result.error;
+   }
+  }
+  $("importExcel").value="";await refresh();message("Import terminé. Les produits et catégories ont été ajoutés ou mis à jour ; aucune donnée n'a été supprimée.");
+ }catch(err){message("Import interrompu : "+(err.message||String(err)),true)}
+};
+db.auth.onAuthStateChange((_event,session)=>{if(!session){$("login").classList.remove("hidden");$("app").classList.add("hidden");$("logout").classList.add("hidden")}});
+showApp();
 </script></body></html>
