@@ -52,13 +52,39 @@ export const handler = async (event) => {
   const itemText = orderItems.map(i => `- ${i.name}${i.reference ? ` (Réf. ${i.reference})` : ""} × ${i.quantity} — ${i.line_total.toFixed(2)} €`).join("\n");
   const htmlItems = orderItems.map(i => `<tr><td style="padding:8px;border-bottom:1px solid #ddd">${escapeHtml(i.name)} ${i.reference ? `(${escapeHtml(i.reference)})` : ""}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:center">${i.quantity}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right">${i.line_total.toFixed(2)} €</td></tr>`).join("");
   const html = `<div style="font-family:Arial,sans-serif;color:#142536"><h2>Nouvelle commande ${escapeHtml(orderNumber)}</h2><p><b>Date :</b> ${escapeHtml(date)}</p><h3>Client</h3><p><b>Nom :</b> ${escapeHtml(name)}<br><b>Téléphone :</b> ${escapeHtml(phone || "Non renseigné")}<br><b>E-mail :</b> ${escapeHtml(email || "Non renseigné")}<br><b>Adresse :</b> ${escapeHtml(address || "Non renseignée")}</p><h3>Articles</h3><table style="border-collapse:collapse;width:100%"><thead><tr><th style="text-align:left">Produit</th><th>Qté</th><th style="text-align:right">Total</th></tr></thead><tbody>${htmlItems}</tbody></table><h2>Total : ${total.toFixed(2)} €</h2></div>`;
-  const mailRes = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [recipient], subject: `Nouvelle commande ${orderNumber} — SAFI FIBRE OPTIQUE`, html, text: `Nouvelle commande ${orderNumber}\nDate : ${date}\nClient : ${name}\nTéléphone : ${phone || "Non renseigné"}\nE-mail : ${email || "Non renseigné"}\nAdresse : ${address || "Non renseignée"}\n\n${itemText}\n\nTotal : ${total.toFixed(2)} €` }) });
-  if (!mailRes.ok) {
-    const details = await mailRes.text();
-    return json(200, { ok: true, email_sent: false, customer_email_sent: false, error: "E-mail de notification non envoyé", order_number: orderNumber, saved: true });
-  }
   const customerHtml = `<div style="font-family:Arial,sans-serif;color:#142536"><h2>Merci pour votre commande !</h2><p>Bonjour ${escapeHtml(name)},</p><p>Nous avons bien reçu votre commande <b>${escapeHtml(orderNumber)}</b>.</p><table style="border-collapse:collapse;width:100%"><thead><tr><th style="text-align:left;padding:8px">Produit</th><th style="padding:8px">Qté</th><th style="text-align:right;padding:8px">Total</th></tr></thead><tbody>${htmlItems}</tbody></table><h3>Total indicatif : ${total.toFixed(2)} €</h3><p>Notre équipe vous contactera pour confirmer la disponibilité et les modalités de livraison.</p><p>SAFI FIBRE OPTIQUE</p></div>`;
-  const customerMailRes = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [email], reply_to: recipient, subject: `Confirmation de votre commande ${orderNumber} — SAFI FIBRE OPTIQUE`, html: customerHtml, text: `Bonjour ${name},\\nNous avons bien reçu votre commande ${orderNumber}.\\n\\n${itemText}\\n\\nTotal indicatif : ${total.toFixed(2)} €\\nNotre équipe vous contactera pour confirmer votre commande.` }) });
-  return json(200, { ok: true, order_number: orderNumber, order_id: orderId, customer_email_sent: customerMailRes.ok });
+  const sendEmail = async (payload) => {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    return { ok: response.ok };
+  };
+  const [businessMail, customerMail] = await Promise.all([
+    sendEmail({
+      from,
+      to: [recipient],
+      subject: `Nouvelle commande ${orderNumber} — SAFI FIBRE OPTIQUE`,
+      html,
+      text: `Nouvelle commande ${orderNumber}\nDate : ${date}\nClient : ${name}\nTéléphone : ${phone || "Non renseigné"}\nE-mail : ${email || "Non renseigné"}\nAdresse : ${address || "Non renseignée"}\n\n${itemText}\n\nTotal : ${total.toFixed(2)} €`
+    }),
+    sendEmail({
+      from,
+      to: [email],
+      reply_to: recipient,
+      subject: `Confirmation de votre commande ${orderNumber} — SAFI FIBRE OPTIQUE`,
+      html: customerHtml,
+      text: `Bonjour ${name},\nNous avons bien reçu votre commande ${orderNumber}.\n\n${itemText}\n\nTotal indicatif : ${total.toFixed(2)} €\nNotre équipe vous contactera pour confirmer votre commande.`
+    })
+  ]);
+  return json(200, {
+    ok: true,
+    order_number: orderNumber,
+    order_id: orderId,
+    saved: true,
+    email_sent: businessMail.ok,
+    customer_email_sent: customerMail.ok
+  });
 };
 function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }

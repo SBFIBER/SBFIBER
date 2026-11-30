@@ -149,7 +149,7 @@ document.getElementById("send-order").addEventListener("click",async()=>{
  if(!entries.length){status.textContent="Votre panier est vide.";return;}
  const customer={name:document.getElementById("customer-name").value.trim(),phone:document.getElementById("customer-phone").value.trim(),email:document.getElementById("customer-email").value.trim(),address:document.getElementById("customer-address").value.trim()};
  if(!customer.name||!customer.email||!customer.address){status.textContent="Merci de renseigner votre nom, votre adresse e-mail et votre adresse de livraison. Le téléphone est facultatif.";return;}
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customer.email)){status.textContent="Merci de saisir une adresse e-mail valide.";return;}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)){status.textContent="Merci de saisir une adresse e-mail valide.";return;}
  const button=document.getElementById("send-order");button.disabled=true;button.textContent="Envoi en cours…";status.textContent="Transmission sécurisée de votre commande…";
  try{
   const response=await fetch("/.netlify/functions/create-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customer,items:entries.map(([id,quantity])=>({product_id:id,quantity}))})});
