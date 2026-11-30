@@ -76,7 +76,7 @@ footer{background:var(--navy);color:#d5e1e8;padding:28px 20px;text-align:center;
 <footer><strong>SAFI FIBRE OPTIQUE</strong><br>Une question ou une commande ? <a id="footer-whatsapp" style="color:#8ce5e9" href="#" target="_blank" rel="noopener">Contactez-nous sur WhatsApp</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const SUPABASE_URL = "https://gataibufghvtvtldicae.supabase.co";
+const SUPABASE_URL = "https://gataibufghvtvtdidicae.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_4ZzSdbCcOveGCKT0jVomxw_UkgbF9HN";
 let CONTACT_PHONE = "33668742995";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -149,7 +149,7 @@ document.getElementById("send-order").addEventListener("click",async()=>{
  if(!entries.length){status.textContent="Votre panier est vide.";return;}
  const customer={name:document.getElementById("customer-name").value.trim(),phone:document.getElementById("customer-phone").value.trim(),email:document.getElementById("customer-email").value.trim(),address:document.getElementById("customer-address").value.trim()};
  if(!customer.name||!customer.email||!customer.address){status.textContent="Merci de renseigner votre nom, votre adresse e-mail et votre adresse de livraison. Le téléphone est facultatif.";return;}
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customer.email)){status.textContent="Merci de saisir une adresse e-mail valide.";return;}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)){status.textContent="Merci de saisir une adresse e-mail valide.";return;}
  const button=document.getElementById("send-order");button.disabled=true;button.textContent="Envoi en cours…";status.textContent="Transmission sécurisée de votre commande…";
  try{
   const response=await fetch("/.netlify/functions/create-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customer,items:entries.map(([id,quantity])=>({product_id:id,quantity}))})});
