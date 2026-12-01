@@ -44,7 +44,8 @@ export const handler = async (event) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return json(500, { error: "L'adresse de réception configurée est invalide." });
   const orderNumber = `SAFI-${new Date().toISOString().slice(0,10).replaceAll("-","")}-${Math.random().toString(36).slice(2,7).toUpperCase()}`;
   // Keep the insert aligned with the existing orders table schema: id, customer_name, customer_email, items, total, created_at.
-  const orderRecord = { customer_name: name, customer_email: email, items: orderItems, total: Number(total.toFixed(2)) };
+  const orderRecord = { order_number: orderNumber,
+  customer_name: name, customer_phone: phone || null, customer_email: email, customer_address: address, items: orderItems, total: Number(total.toFixed(2))};
   const insertRes = await fetch(`${supabaseUrl}/rest/v1/orders`, { method: "POST", headers: { ...headers, Prefer: "return=representation" }, body: JSON.stringify(orderRecord) });
   if (!insertRes.ok) return json(500, { error: "La commande n'a pas pu être enregistrée. Merci de réessayer." });
   const orderRows = await insertRes.json();
