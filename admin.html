@@ -88,7 +88,7 @@ const SUPABASE_URL = "https://gataibufghvtvtldicae.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4ZzSdbCcOveGCKT0jVomxw_UkgbF9HN";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = id => document.getElementById(id);
-let currentProducts = [], currentCategories = [];
+let currentProducts = [], currentCategories = [], currentOrders = [];
 function message(t, bad=false){$("notice").textContent=t;$("notice").style.background=bad?"#fff0ef":"#eaf2ff";$("notice").style.color=bad?"#9b1c13":"#17427b"}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function refresh(){
