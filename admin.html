@@ -60,7 +60,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 <p class="muted">Les commandes sont envoyées par e-mail. Tu peux modifier l’adresse de réception et le numéro de contact ici.</p>
 <form id="settingsForm"><div class="row"><input id="orderEmail" type="email" placeholder="E-mail de réception des commandes" required><input id="contactPhone" type="tel" placeholder="Numéro de téléphone / WhatsApp"></div><button type="submit">Enregistrer les coordonnées</button></form>
 <p class="muted" id="settingsNotice" role="status"></p></section>
-<section class="panel"><h2>Commandes reçues</h2><p class="muted">Historique des commandes envoyées depuis la boutique.</p><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>N° commande</th><th>Client</th><th>Téléphone</th><th>E-mail client</th><th>Adresse de livraison</th><th>Total</th><th>Articles</th><th>Statut</th></tr></thead><tbody id="orders"><tr><td colspan="9">Chargement…</td></tr></tbody></table></div></section>
+<section class="panel"><h2>Commandes reçues</h2><p class="muted">Historique des commandes envoyées depuis la boutique.</p><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>N° commande</th><th>Client</th><th>Téléphone</th><th>E-mail client</th><th>Adresse de livraison</th><th>Total</th><th>Articles</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="orders"><tr><td colspan="9">Chargement…</td></tr></tbody></table></div></section>
 <section class="panel"><h2>Produits</h2><div style="overflow-x:auto"><table><thead><tr><th>Produit</th><th>Référence</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Disponible</th><th>Actions</th></tr></thead><tbody id="products"></tbody></table></div></section>
 <section class="panel"><h2>Ajouter une catégorie</h2><form id="categoryForm" class="row"><input id="cname" placeholder="Nom de la catégorie" required><input id="cslug" placeholder="slug-exemple" required><button>Ajouter</button></form></section>
 <section class="panel"><h2>Catégories</h2><ul id="categories"></ul></section>
@@ -105,8 +105,21 @@ async function loadOrders(){
   const status=o.status||"nouvelle";
   const options=[["nouvelle","Nouvelle"],["en_cours","En cours"],["expediee","Expédiée"],["terminee","Terminée"],["annulee","Annulée"]];
   const select=options.map(([v,l])=>`<option value="${v}" ${status===v?"selected":""}>${l}</option>`).join("");
-  return `<tr><td>${esc(date)}</td><td>${esc(o.order_number||o.id)}</td><td>${esc(o.customer_name)}</td><td>${esc(o.customer_phone||"—")}</td><td>${esc(o.customer_email||"—")}</td><td>${esc(o.customer_address||"—")}</td><td>${Number(o.total||0).toFixed(2)} €</td><td>${items}</td><td><select onchange="updateOrderStatus('${o.id}',this.value)">${select}</select></td></tr>`;
- }).join("");
+return `<tr>
+<td>${esc(date)}</td>
+<td>${esc(o.order_number||o.id)}</td>
+<td>${esc(o.customer_name)}</td>
+<td>${esc(o.customer_phone||"—")}</td>
+<td>${esc(o.customer_email||"—")}</td>
+<td>${esc(o.customer_address||"—")}</td>
+<td>${Number(o.total||0).toFixed(2)} €</td>
+<td>${items}</td>
+<td><select onchange="updateOrderStatus('${o.id}',this.value)">${select}</select></td>
+<td>
+<button type="button" class="secondary" onclick="editOrder('${o.id}')">Modifier</button>
+<button type="button" onclick="printOrder('${o.id}')">Imprimer</button>
+</td>
+</tr>`; }).join("");
 }
 window.updateOrderStatus=async(id,status)=>{
  const {error}=await db.from("orders").update({status}).eq("id",id);
