@@ -94,12 +94,26 @@ async function loadSettings(){
  const map=Object.fromEntries((data||[]).map(x=>[x.key,x.value]));
  $("orderEmail").value=map.order_email||"8amidh@gmail.com";$("contactPhone").value=map.contact_phone||"33668742995";
 }
+
 async function loadOrders(){
- const {data,error}=await db.from("orders").select("id,order_number,customer_name,customer_phone,customer_email,customer_address,total,items,created_at").order("created_at",{ascending:false}).limit(100);
- if(error){$("orders").innerHTML=`<tr><td colspan="8">Impossible de charger les commandes : ${esc(error.message)}</td></tr>`;return;}
- if(!data?.length){$("orders").innerHTML='<tr><td colspan="8">Aucune commande pour le moment.</td></tr>';return;}
- $("orders").innerHTML=data.map(o=>{const date=new Date(o.created_at).toLocaleString("fr-FR");const items=Array.isArray(o.items)?o.items.map(i=>`${esc(i.name)} × ${Number(i.quantity)||0}`).join("<br>"):"—";return `<tr><td>${esc(date)}</td><td>${esc(o.order_number||o.id)}</td><td>${esc(o.customer_name)}</td><td>${esc(o.customer_phone)}</td><td>${esc(o.customer_email||"—")}</td><td>${esc(o.customer_address||"—")}</td><td>${Number(o.total||0).toFixed(2)} €</td><td>${items}</td></tr>`}).join("");
+ const {data,error}=await db.from("orders").select("id,order_number,customer_name,customer_phone,customer_email,customer_address,total,items,created_at,status").order("created_at",{ascending:false}).limit(100);
+ if(error){$("orders").innerHTML=`<tr><td colspan="9">Impossible de charger les commandes : ${esc(error.message)}</td></tr>`;return;}
+ if(!data?.length){$("orders").innerHTML='<tr><td colspan="9">Aucune commande pour le moment.</td></tr>';return;}
+ $("orders").innerHTML=data.map(o=>{
+  const date=new Date(o.created_at).toLocaleString("fr-FR");
+  const items=Array.isArray(o.items)?o.items.map(i=>`${esc(i.name)} × ${Number(i.quantity)||0}`).join("<br>"):"—";
+  const status=o.status||"nouvelle";
+  const options=[["nouvelle","Nouvelle"],["en_cours","En cours"],["expediee","Expédiée"],["terminee","Terminée"],["annulee","Annulée"]];
+  const select=options.map(([v,l])=>`<option value="${v}" ${status===v?"selected":""}>${l}</option>`).join("");
+  return `<tr><td>${esc(date)}</td><td>${esc(o.order_number||o.id)}</td><td>${esc(o.customer_name)}</td><td>${esc(o.customer_phone||"—")}</td><td>${esc(o.customer_email||"—")}</td><td>${esc(o.customer_address||"—")}</td><td>${Number(o.total||0).toFixed(2)} €</td><td>${items}</td><td><select onchange="updateOrderStatus('${o.id}',this.value)">${select}</select></td></tr>`;
+ }).join("");
 }
+window.updateOrderStatus=async(id,status)=>{
+ const {error}=await db.from("orders").update({status}).eq("id",id);
+ if(error){alert("Erreur lors de la modification : "+error.message);await loadOrders();return;}
+ alert("Statut de la commande mis à jour.");
+};
+
 $("settingsForm").addEventListener("submit",async e=>{e.preventDefault();const rows=[{key:"order_email",value:$("orderEmail").value.trim()},{key:"contact_phone",value:$("contactPhone").value.trim()}];const {error}=await db.from("site_settings").upsert(rows,{onConflict:"key"});if(error){$("settingsNotice").textContent="Erreur : "+error.message;return;}$("settingsNotice").textContent="Coordonnées enregistrées.";});
 
 window.editProduct=id=>{
